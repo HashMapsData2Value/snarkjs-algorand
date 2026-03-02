@@ -13,11 +13,20 @@ import type { PlonkVerifierWithLogsFactory } from "../contracts/clients/PlonkVer
 import type { RawSimulateOptions } from "@algorandfoundation/algokit-utils/types/composer";
 import type { AppClientMethodCallParams } from "@algorandfoundation/algokit-utils/types/app-client";
 import type { Groth16Bls12381Witness, PlonkWitness } from ".";
-import * as snarkjs from "snarkjs";
+import { snarkjs } from "./platform/snarkjs";
 import { microAlgos } from "@algorandfoundation/algokit-utils";
 import type { AlgoAmount } from "@algorandfoundation/algokit-utils/types/amount";
 import type { Arc56Contract } from "@algorandfoundation/algokit-utils/types/app-arc56";
-import { readFileSync } from "fs";
+import { fsImpl } from "./platform/fs";
+import { runtime } from "./platform/runtime";
+
+async function maybeLoadZkArtifact(
+  artifact: snarkjs.ZKArtifact,
+): Promise<snarkjs.ZKArtifact> {
+  if (!runtime.isReactNative) return artifact;
+  if (typeof artifact !== "string") return artifact;
+  return fsImpl.readFileBytes(artifact) as unknown as snarkjs.ZKArtifact;
+}
 
 export function encodeSignals(...inputs: string[]): bigint[] {
   return inputs.map((input) => BigInt(input));
@@ -55,25 +64,26 @@ export function reorderG2UncompressedBN254(
   return reordered;
 }
 
-export function getProofFromFile(path: string): any {
-  return JSON.parse(readFileSync(path, "utf8"));
+export async function getProofFromFile(path: string): Promise<any> {
+  const txt = await fsImpl.readFile(path, "utf8");
+  return JSON.parse(txt);
 }
 
 export type AppVerifierOptions<VerificationKey> = {
   algorand: AlgorandClient;
 } & (
-  | {
+    | {
       zKey: snarkjs.ZKArtifact;
       wasmProver: snarkjs.ZKArtifact;
     }
-  | { vk: VerificationKey }
-);
+    | { vk: VerificationKey }
+  );
 
 export abstract class AppVerifier<
   Factory extends Groth16Bls12381VerifierFactory | PlonkVerifierFactory,
   LogsFactory extends
-    | Groth16Bls12381VerifierWithLogsFactory
-    | PlonkVerifierWithLogsFactory,
+  | Groth16Bls12381VerifierWithLogsFactory
+  | PlonkVerifierWithLogsFactory,
   Client extends ReturnType<Factory["getAppClientById"]>,
   Witness extends { signals: any; proof: any } & Parameters<
     Client["send"]["verify"]
@@ -181,6 +191,11 @@ export abstract class AppVerifier<
       );
     }
 
+    if (this.zKey) this.zKey = await maybeLoadZkArtifact(this.zKey);
+    if (this.wasmProver) {
+      this.wasmProver = await maybeLoadZkArtifact(this.wasmProver);
+    }
+
     const vk = this.vk ?? (await this.getVkey(this.zKey!, this.curve));
     const vkBytes = this.encodeVkey(vk, factory.appSpec);
 
@@ -206,6 +221,9 @@ export abstract class AppVerifier<
         "Cannot generate proof and signals without wasmProver and zKey",
       );
     }
+
+    this.wasmProver = await maybeLoadZkArtifact(this.wasmProver);
+    this.zKey = await maybeLoadZkArtifact(this.zKey);
 
     const { proof: rawProof, publicSignals: rawSignals } = await this.fullProve(
       inputs,
@@ -328,9 +346,9 @@ export type LsigVerificationArgs<Witness extends Record<string, any>> = {
     extraLsigsTxns: Transaction[];
   }) => Promise<void>;
 } & (
-  | { inputs: snarkjs.CircuitSignals }
-  | { proof: Witness["proof"]; signals: Witness["signals"] }
-);
+    | { inputs: snarkjs.CircuitSignals }
+    | { proof: Witness["proof"]; signals: Witness["signals"] }
+  );
 
 export abstract class LsigVerifier<
   VerificationKey extends Groth16Bls12381VerificationKey | PlonkVerificationKey,
@@ -408,6 +426,9 @@ export abstract class LsigVerifier<
       );
     }
 
+    this.wasmProver = await maybeLoadZkArtifact(this.wasmProver);
+    this.zKey = await maybeLoadZkArtifact(this.zKey);
+
     const { proof: rawProof, publicSignals: rawSignals } = await this.fullProve(
       inputs,
       this.wasmProver,
@@ -430,6 +451,11 @@ export abstract class LsigVerifier<
       throw new Error(
         "Cannot generate lsig account without either vk or wasmProver and zKey",
       );
+    }
+
+    if (this.zKey) this.zKey = await maybeLoadZkArtifact(this.zKey);
+    if (this.wasmProver) {
+      this.wasmProver = await maybeLoadZkArtifact(this.wasmProver);
     }
 
     const vk = this.vk ?? (await this.getVkey(this.zKey!, this.curve!));

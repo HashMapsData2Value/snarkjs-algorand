@@ -8,7 +8,7 @@ import {
   APP_SPEC,
 } from "../contracts/clients/PlonkVerifier";
 import { PlonkVerifierWithLogsFactory } from "../contracts/clients/PlonkVerifierWithLogs";
-import * as snarkjs from "snarkjs";
+import { snarkjs } from "./platform/snarkjs";
 import {
   getABIEncodedValue,
   type Arc56Contract,
@@ -17,7 +17,7 @@ import type { Transaction } from "algosdk";
 import { type Address } from "algosdk";
 import { PLONK_LSIG_SOURCE } from "../contracts/out/lsig_source";
 import type { AlgoAmount } from "@algorandfoundation/algokit-utils/types/amount";
-import { stringValuesToBigints } from "./index.ts";
+import { stringValuesToBigints } from "./stringValuesToBigints";
 import {
   AppVerifier,
   LsigVerifier,
@@ -27,6 +27,15 @@ import {
   type AppVerifierOptions,
   type LsigVerifierOptions,
 } from "./common";
+
+function hexToBytes(hex: string): Uint8Array {
+  const normalized = hex.length % 2 === 0 ? hex : `0${hex}`;
+  const out = new Uint8Array(normalized.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = Number.parseInt(normalized.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
 
 export {
   PlonkSignalsAndProofFactory,
@@ -85,7 +94,7 @@ export async function getPlonkProof(
   path: string,
   curve: any,
 ): Promise<PlonkProof> {
-  const proof = getProofFromFile(path);
+  const proof = await getProofFromFile(path);
   return encodePlonkProof(proof, curve);
 }
 
@@ -183,11 +192,10 @@ export class PlonkLsigVerifier extends LsigVerifier<
     vk: PlonkVerificationKey,
     curve: any,
   ): Record<string, any> {
-    const rootOfUnity = Buffer.from(
+    const rootOfUnity = hexToBytes(
       curve.Fr.toObject(curve.Fr.w[Number(vk.power)])
         .toString(16)
         .padStart(64, "0"),
-      "hex",
     );
 
     return {
@@ -252,11 +260,10 @@ export class PlonkAppVerifier extends AppVerifier<
     vk: PlonkVerificationKey,
     curve: any,
   ): Record<string, any> {
-    const rootOfUnity = Buffer.from(
+    const rootOfUnity = hexToBytes(
       curve.Fr.toObject(curve.Fr.w[Number(vk.power)])
         .toString(16)
         .padStart(64, "0"),
-      "hex",
     );
 
     return {

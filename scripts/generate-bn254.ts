@@ -1,6 +1,8 @@
-import { readFileSync, writeFileSync } from "fs";
+import { fsImpl } from "../src/platform/fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { exec } from "child_process";
+import { promisify } from "util";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -77,39 +79,40 @@ function applySubstitutions(
   return content;
 }
 
-function generate(sourceFile: string, config: CurveConfig): void {
+async function generate(sourceFile: string, config: CurveConfig): Promise<void> {
   const contractsDir = join(__dirname, "..", "contracts");
   const fullSourcePath = join(contractsDir, sourceFile);
-
-  let content = readFileSync(fullSourcePath, "utf8");
+  let content = await fsImpl.readFile(fullSourcePath, "utf8");
   content = applySubstitutions(content, getBaseSubstitutions(config));
 
   const targetFile = fullSourcePath.replace(
     "bls12381",
     config.name.toLowerCase(),
   );
-  writeFileSync(targetFile, content);
+  await fsImpl.writeFile(targetFile, content);
   console.log(`Generated ${targetFile}`);
 }
 
 console.log("Generating BN254 contracts...");
-[
-  "bls12381_common.algo.ts",
-  "groth16_bls12381.algo.ts",
-  "groth16_bls12381_verifier.algo.ts",
-].forEach((baseName) => {
-  generate(baseName, BN254);
-});
 
-import { execSync } from "child_process";
-execSync(
-  `npx prettier --write ${join(
-    __dirname,
-    "..",
-    "contracts",
-    "*bn254*.algo.ts",
-  )}`,
-  { stdio: "inherit" },
-);
+(async () => {
+  for (const baseName of [
+    "bls12381_common.algo.ts",
+    "groth16_bls12381.algo.ts",
+    "groth16_bls12381_verifier.algo.ts",
+  ]) {
+    await generate(baseName, BN254);
+  }
 
-console.log("BN254 generation complete!");
+  const execAsync = promisify(exec);
+  await execAsync(
+    `npx prettier --write ${join(
+      __dirname,
+      "..",
+      "contracts",
+      "*bn254*.algo.ts",
+    )}`,
+  );
+
+  console.log("BN254 generation complete!");
+})();

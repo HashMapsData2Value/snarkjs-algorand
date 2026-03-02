@@ -17,7 +17,7 @@ import {
   APP_SPEC as APP_SPEC_BN254,
 } from "../contracts/clients/Groth16Bn254Verifier";
 import { Groth16Bn254VerifierWithLogsFactory } from "../contracts/clients/Groth16Bn254VerifierWithLogs";
-import * as snarkjs from "snarkjs";
+import { snarkjs } from "./platform/snarkjs";
 import {
   getABIEncodedValue,
   type Arc56Contract,
@@ -27,7 +27,7 @@ import {
   GROTH16_LSIG_SOURCE,
   GROTH16_BN254_LSIG_SOURCE,
 } from "../contracts/out/lsig_source";
-import { stringValuesToBigints } from "./index.ts";
+import { stringValuesToBigints } from "./stringValuesToBigints";
 import {
   AppVerifier,
   LsigVerifier,
@@ -176,7 +176,7 @@ export async function getGroth16Bls12381Proof(
   path: string,
   curve: any,
 ): Promise<Groth16Bls12381Proof> {
-  const proof = getProofFromFile(path);
+  const proof = await getProofFromFile(path);
   return encodeGroth16Bls12381Proof(proof, curve);
 }
 
@@ -322,7 +322,7 @@ export async function getGroth16Bn254Proof(
   path: string,
   curve: any,
 ): Promise<Groth16Bn254Proof> {
-  const proof = getProofFromFile(path);
+  const proof = await getProofFromFile(path);
   return encodeGroth16Bn254Proof(proof, curve);
 }
 

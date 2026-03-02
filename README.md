@@ -13,6 +13,22 @@ Eventually there will be proper documentation, but for now use at your own risk!
 
 The code in this repo has not been audited. It is not recommended to use this code in production systems without a proper security review.
 
+## React Native
+
+This package publishes a React Native build via conditional exports.
+
+- The React Native build bundles the browser-compatible `snarkjs` implementation (no Node-only deps like `readline`).
+- You can access it as a named export:
+
+```ts
+import { snarkjs } from "snarkjs-algorand";
+
+// Example:
+// await snarkjs.groth16.fullProve(inputs, wasmBytes, zkeyBytes)
+```
+
+Note: some higher-level helpers in this SDK are Node-oriented (e.g. file-path based artifacts, or tooling intended for generating/verifying assets locally). In React Native, prefer passing in-memory bytes (e.g. `Uint8Array`) rather than Node file paths.
+
 ## Why Not AlgoPlonk?
 
 The main reason is because AlgoPlonk uses gnark for circuit compilation and proof generation. The problem with gnark is that it [does not support WASM](https://github.com/Consensys/gnark/issues/74), thus one cannot simply generate a proof client-side in the browser. Additionally, because snarkjs is written in TypeScript, we can leverage algokit-utils for a much better developer experience.
